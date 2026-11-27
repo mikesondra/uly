@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Včelín – správa úlů</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fffaf0;--panel:#fff;--ink:#2a1d0e;--mute:#7a6650;--line:#ecdcc2;--honey:#e9a823;--honey2:#f8e2a6;--wood:#8a5a2b;--danger:#c0392b;--warn:#d9822b;--ok:#3f8f4a;--info:#2f6f9f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;font:15px/1.5 Figtree,system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:var(--ink);color:#fff}
+.brand{font-weight:800;font-size:19px;display:flex;align-items:center;gap:8px;margin-right:auto}
+.brand svg{width:26px;height:26px}
+.tabs{display:flex;gap:4px}
+.tabs button,.hbtn{background:transparent;color:#fbe9c4;border:1px solid transparent;border-radius:999px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:38px}
+.tabs button.on{background:var(--honey);color:var(--ink)}
+.hbtn{border-color:#6b5434}
+.hbtn.on{background:#fff;color:var(--ink)}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;margin-left:4px}
+.badge:empty{display:none}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
+#mapwrap{position:relative}
+#map{position:absolute;inset:0}
+#addhint{position:absolute;z-index:1000;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;display:none}
+body.adding #addhint{display:block}
+body.adding #map{cursor:crosshair}
+#panel{overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:18px}
+@media(max-width:860px){html,body{height:auto}main{grid-template-columns:1fr}#mapwrap{height:48vh}#panel{border-left:0;border-top:1px solid var(--line)}}
+h2{font-size:24px;line-height:1.15;margin:4px 0 6px}
+h3{font-size:17px;margin:18px 0 8px}
+p{margin:6px 0}
+.mute{color:var(--mute)}.small{font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.end{justify-content:flex-end}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+.btn.honey{background:var(--honey);color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid #f0c4be}
+.btn.sm{padding:5px 10px;min-height:32px;font-size:13px}
+.btn:focus-visible,.tabs button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--honey);outline-offset:2px}
+.link{background:none;border:0;color:var(--wood);font:inherit;font-weight:600;cursor:pointer;padding:4px 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat{background:var(--honey2);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:24px;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.item:hover{border-color:var(--honey)}
+.thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--honey2);flex:none;display:grid;place-items:center}
+.photo{width:100%;max-height:240px;object-fit:cover;border-radius:12px;display:block;margin-bottom:10px}
+.hives{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:10px}
+.hcard{border:1px solid var(--line);border-radius:12px;padding:10px 8px 8px;background:linear-gradient(#fff,#fff8ea);cursor:pointer;text-align:center;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.hcard:hover{border-color:var(--honey)}
+.hcard b{margin-top:4px}
+.hcard small{color:var(--mute);font-size:12px;line-height:1.3}
+.hcard.alert{border-color:var(--warn);box-shadow:0 0 0 2px #f6d6b5}
+.hcard.add{justify-content:center;border-style:dashed;color:var(--mute);min-height:160px;font-weight:600}
+.bigh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:end;margin:10px 0}
+.ctl{display:grid;gap:8px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper span{flex:1;font-size:14px}
+.stepper button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px;margin:6px 0}
+.facts dt{color:var(--mute)}.facts dd{margin:0}
+.qdot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #0005;vertical-align:-1px;margin-right:4px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.acts .btn{padding:8px 6px;font-size:14px}
+.tl{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.tl li{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600;color:#fff;margin-right:6px;white-space:nowrap}
+.x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:18px;line-height:1;padding:2px 6px}
+.wxnow{display:flex;align-items:baseline;gap:10px}.wxnow b{font-size:28px}
+.wxdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.wd{background:#f7f1e4;border-radius:8px;padding:6px 2px;text-align:center;display:grid;font-size:12px;line-height:1.35}
+.wd b{font-size:15px}.wd.bad{background:#fbe0d5;outline:1px solid #eeb39c}.wd.good{background:#e1f0dc}
+.alerts{display:grid;gap:8px}
+.al{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:#f7f1e4}
+.al.danger{background:#fbe0dc}.al.warn{background:#fcebd5}.al.info{background:#e4eef6}
+.al p{margin:0;font-size:14px}
+form.set label,.dlg label{display:grid;gap:4px;font-size:14px;font-weight:600;margin-bottom:10px}
+.dlg .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select,textarea{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+input[type=checkbox]{width:20px;height:20px}
+.chk{display:flex!important;align-items:center;gap:8px;font-weight:400!important}
+.rule{display:grid;grid-template-columns:auto minmax(0,1fr) 90px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+#modal{position:fixed;inset:0;background:rgba(30,20,8,.5);display:grid;place-items:center;z-index:3000;padding:16px}
+#modal[hidden]{display:none}
+.dlg{background:#fff;border-radius:16px;padding:20px;width:min(540px,100%);max-height:92vh;overflow:auto}
+.dlg h3{margin-top:0}
+.prev{max-width:100%;max-height:160px;border-radius:8px;display:block;margin-top:6px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;z-index:4000;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+.pin{background:none;border:0;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+.pin span{display:grid;place-items:center;width:34px;height:38px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--honey);color:var(--ink);font-weight:800;font-size:15px}
+.pin.warn span{background:#e2603a;color:#fff}
+.pin.sel span{background:var(--ink);color:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 7v14l-12 7-12-7V9z" fill="#e9a823"/><path d="M10 13h12M9 17h14M10 21h12" stroke="#2a1d0e" stroke-width="2"/></svg>Včelín</div>
+  <button class="hbtn" id="btnAdd" type="button">+ Stanoviště</button>
+  <button class="hbtn" id="btnLoc" type="button">Moje poloha</button>
+  <nav class="tabs">
+    <button type="button" data-tab="sites" class="on">Stanoviště</button>
+    <button type="button" data-tab="alerts">Výstrahy<span class="badge" id="badge"></span></button>
+    <button type="button" data-tab="settings">Nastavení</button>
+  </nav>
+</header>
+<main>
+  <div id="mapwrap"><div id="map"></div><div id="addhint">Klikněte do mapy na místo stanoviště · Esc zruší</div></div>
+  <section id="panel" aria-live="polite"></section>
+</main>
+<div id="modal" hidden></div>
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+{
+/* ---------- pomocné funkce ---------- */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const isoOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>isoOf(new Date());
+const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return isoOf(d)};
+const diffDays=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const fmt=iso=>{if(!iso)return '';const [y,m,d]=iso.split('-');return `${+d}. ${+m}. ${y}`};
+const short=iso=>{const [,m,d]=iso.split('-');return `${+d}. ${+m}.`};
+const dayName=iso=>['ne','po','út','st','čt','pá','so'][new Date(iso+'T12:00:00').getDay()];
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)};
+const ago=iso=>{if(!iso)return 'nikdy';const d=diffDays(iso,today());return d<=0?'dnes':d===1?'včera':`před ${d} d`};
+const years=y=>{const n=new Date().getFullYear()-y;return n<=0?'letošní':n===1?'1 rok':n<5?`${n} roky`:`${n} let`};
+
+/* ---------- úložiště (IndexedDB, záložně localStorage) ---------- */
+const KEY='vcelin-v1';
+const store={
+  db:null,
+  open(){if(this.db)return Promise.resolve(this.db);return new Promise((res,rej)=>{const r=indexedDB.open('vcelin',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)})},
+  async get(){try{const db=await this.open();return await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(KEY);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){try{return JSON.parse(localStorage.getItem(KEY))}catch(_){return null}}},
+  async set(v){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,KEY);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(_){toast('Data se nepodařilo uložit')}}}
+};
+const DEF={inspectDays:14,treatGapDays:180,dueAhead:3,notify:false,
+  rules:{frost:{on:true,v:0},heat:{on:true,v:32},wind:{on:true,v:45},rain:{on:true,v:15},good:{on:true,v:15}}};
+const RULES={frost:{l:'Mráz – min. teplota ≤',u:'°C'},heat:{l:'Vedro – max. teplota ≥',u:'°C'},wind:{l:'Silný vítr – nárazy/max ≥',u:'km/h'},rain:{l:'Vydatné srážky – denní úhrn ≥',u:'mm'},good:{l:'Vhodný den na prohlídku – max. teplota ≥',u:'°C'}};
+let S={sites:[],hives:[],records:[],reminders:[],settings:structuredClone(DEF)};
+let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>store.set(S),200)};
+
+const KINDS={prohlidka:{l:'Prohlídka',c:'#2f6f9f'},krmeni:{l:'Krmení',c:'#8a5a2b'},leceni:{l:'Léčení',c:'#c0392b'},med:{l:'Medobraní',c:'#c98a0b'},zmena:{l:'Úprava úlu',c:'#5d7050'},jine:{l:'Poznámka',c:'#777'}};
+const HIVE_TYPES=['Langstroth','Optimal','Tachovský 39×24','Budečský','Dadant','Zander','Jiný'];
+const MEDS=['Gabon PA 92','Gabon PF 90','M-1 AER (aerosol)','Varidol 125 mg/ml','Formidol 40 ml','Kyselina šťavelová','Kyselina mravenčí','Oxuvar','Api-Bioxal','Apiguard','Thymovar'];
+const FEEDS=['Cukerný roztok 1:1','Cukerný roztok 3:2','Invertní sirup','Krmné těsto','Pyl / náhražka'];
+const HONEY=['Květový','Medovicový (lesní)','Řepkový','Akátový','Lipový','Smíšený'];
+const QCOL=['#2f6fd6','#ffffff','#f2d12e','#d9342b','#3b9a46']; // 0/5 modrá, 1/6 bílá, 2/7 žlutá, 3/8 červená, 4/9 zelená
+const QNAME=['modrá','bílá','žlutá','červená','zelená'];
+
+const siteOf=h=>S.sites.find(s=>s.id===h.siteId);
+const recsOf=id=>S.records.filter(r=>r.hiveId===id).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+const honeyKg=(filter,year)=>S.records.filter(r=>r.kind==='med'&&filter(r)&&(!year||r.date.startsWith(year))).reduce((a,r)=>a+(+r.kg||0),0);
+const kg=v=>(Math.round(v*10)/10).toLocaleString('cs-CZ')+' kg';
+
+/* ---------- schéma úlu ---------- */
+function hiveSVG(h,w=84){
+  const W=140,bodies=Math.max(1,h.bodies|0),supers=Math.max(0,h.supers|0);
+  const BH=30,SH=22,G=supers?5:0,ROOF=18,BASE=8,LEG=14;
+  const H=ROOF+supers*SH+G+bodies*BH+BASE+LEG+2;
+  let y=H-LEG,o='';
+  o+=`<rect x="22" y="${y}" width="10" height="${LEG}" fill="#5b3d1f"/><rect x="108" y="${y}" width="10" height="${LEG}" fill="#5b3d1f"/>`;
+  y-=BASE;o+=`<rect x="12" y="${y}" width="116" height="${BASE}" rx="2" fill="#6b4a2b"/>`;
+  const box=(yy,hh,fill,edge)=>`<rect x="16" y="${yy}" width="108" height="${hh}" fill="${fill}"/><rect x="16" y="${yy+hh-3}" width="108" height="3" fill="${edge}"/><rect x="16" y="${yy}" width="108" height="2" fill="#fff6"/><rect x="58" y="${yy+hh/2-3}" width="24" height="5" rx="2.5" fill="${edge}"/>`;
+  for(let i=0;i<bodies;i++){y-=BH;o+=box(y,BH,'#c98a3e','#8f5c22');if(i===0)o+=`<rect x="50" y="${y+BH-7}" width="40" height="4" rx="2" fill="#2a1d0e"/>`}
+  const qy=y;
+  if(supers){y-=G;o+=`<rect x="14" y="${y}" width="112" height="${G}" fill="#9aa1a8"/><path d="M18 ${y+2.5}h104" stroke="#d9dde0" stroke-width="1" stroke-dasharray="2 2"/>`}
+  for(let i=0;i<supers;i++){y-=SH;o+=box(y,SH,'#efc35c','#c08f22')}
+  y-=ROOF;o+=`<path d="M8 ${y+ROOF}L14 ${y+4}H126L132 ${y+ROOF}Z" fill="#5a3b20"/><rect x="8" y="${y+ROOF-4}" width="124" height="4" fill="#3f2914"/>`;
+  if(h.queenYear){o+=`<circle cx="30" cy="${qy+BH/2}" r="6" fill="${QCOL[h.queenYear%5]}" stroke="#2a1d0e" stroke-width="1.5"/>`}
+  return `<svg viewBox="0 0 ${W} ${H}" width="${w}" height="${Math.round(w*H/W)}" role="img" aria-label="Úl: ${bodies} plodiště, ${supers} medník">${o}</svg>`;
+}
+
+/* ---------- mapa ---------- */
+const map=L.map('map').setView([49.8,15.5],7);
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri World Imagery'});
+L.control.layers({'Mapa':osm,'Letecká':sat}).addTo(map);
+let markers={},view={tab:'sites',site:null,hive:null},addMode=false,alertsCache=[],alertsLoading=false;
+function drawMarkers(){
+  Object.values(markers).forEach(m=>m.remove());markers={};
+  S.sites.forEach(s=>{
+    const n=S.hives.filter(h=>h.siteId===s.id).length;
+    const warn=alertsCache.some(a=>a.siteId===s.id&&a.level!=='info');
+    const icon=L.divIcon({className:'pin'+(warn?' warn':'')+(view.site===s.id?' sel':''),html:`<span>${n}</span>`,iconSize:[34,38],iconAnchor:[17,19]});
+    markers[s.id]=L.marker([s.lat,s.lng],{icon,keyboard:true,title:s.name}).addTo(map).on('click',()=>openSite(s.id));
+    markers[s.id].bindTooltip(esc(s.name),{direction:'top',offset:[0,-18]});
+  });
+}
+function setAdd(on){addMode=on;document.body.classList.toggle('adding',on);$('#btnAdd').classList.toggle('on',on)}
+$('#btnAdd').onclick=()=>setAdd(!addMode);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){setAdd(false);closeModal()}});
+map.on('click',e=>{if(!addMode)return;setAdd(false);siteForm(null,e.latlng)});
+$('#btnLoc').onclick=()=>{if(!navigator.geolocation)return toast('Poloha není dostupná');navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],14),()=>toast('Polohu se nepodařilo zjistit'))};
+
+/* ---------- počasí (Open-Meteo) ---------- */
+const wCache={};
+async function weather(s){
+  const k=s.lat.toFixed(3)+','+s.lng.toFixed(3),c=wCache[k];
+  if(c&&Date.now()-c.t<18e5)return c.d;
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lng}&current=temperature_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&timezone=auto&forecast_days=7`;
+  const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();wCache[k]={t:Date.now(),d};return d;
+}
+function wLabel(c){if(c===0)return 'jasno';if(c<=2)return 'polojasno';if(c===3)return 'zataženo';if(c<=48)return 'mlha';if(c<=57)return 'mrholení';if(c<=67)return 'déšť';if(c<=77)return 'sněžení';if(c<=82)return 'přeháňky';if(c<=86)return 'sněhové přeháňky';return 'bouřka'}
+function dayFlags(D,i){
+  const R=S.settings.rules,f=[],mn=D.temperature_2m_min[i],mx=D.temperature_2m_max[i],p=D.precipitation_sum[i]??0,w=D.wind_speed_10m_max[i]??0;
+  const m=+D.time[i].slice(5,7);
+  if(R.frost.on&&mn<=R.frost.v)f.push('frost');
+  if(R.heat.on&&mx>=R.heat.v)f.push('heat');
+  if(R.wind.on&&w>=R.wind.v)f.push('wind');
+  if(R.rain.on&&p>=R.rain.v)f.push('rain');
+  if(R.good.on&&m>=3&&m<=10&&mx>=R.good.v&&p<1&&w<25)f.push('good');
+  return f;
+}
+function weatherAlerts(s,d){
+  const D=d.daily,g={};
+  D.time.forEach((t,i)=>dayFlags(D,i).forEach(k=>(g[k]=g[k]||[]).push(i)));
+  const out=[],days=a=>a.map(i=>`${dayName(D.time[i])} ${short(D.time[i])}`).join(', ');
+  const lab={frost:'Mráz',heat:'Vedro',wind:'Vítr',rain:'Srážky'};
+  for(const k of ['frost','heat','wind','rain'])if(g[k]){
+    const a=g[k],val=k==='frost'?`nejníže ${Math.round(Math.min(...a.map(i=>D.temperature_2m_min[i])))} °C`:k==='heat'?`až ${Math.round(Math.max(...a.map(i=>D.temperature_2m_max[i])))} °C`:k==='wind'?`až ${Math.round(Math.max(...a.map(i=>D.wind_speed_10m_max[i])))} km/h`:`až ${Math.max(...a.map(i=>D.precipitation_sum[i]??0)).toFixed(0)} mm`;
+    out.push({level:'warn',kind:lab[k],siteId:s.id,date:D.time[a[0]],text:`${s.name}: ${days(a)} – ${val}`});
+  }
+  if(g.good){const i=g.good[0];out.push({level:'info',kind:'Vhodné na prohlídku',siteId:s.id,date:D.time[i],text:`${s.name}: ${dayName(D.time[i])} ${short(D.time[i])}, ${Math.round(D.temperature_2m_max[i])} °C, bez srážek`})}
+  return out;
+}
+
+/* ---------- výstrahy ---------- */
+function hiveAlerts(){
+  const out=[],T=today(),st=S.settings,m=new Date().getMonth()+1;
+  S.hives.forEach(h=>{
+    const site=siteOf(h),sn=site?` (${site.name})`:'',rec=recsOf(h.id),lt=rec.find(r=>r.kind==='leceni');
+    if(lt&&lt.nextDue){
+      const dd=diffDays(T,lt.nextDue);
+      if(dd<=st.dueAhead)out.push({level:dd<0?'danger':'warn',kind:'Léčení',siteId:h.siteId,hiveId:h.id,date:lt.nextDue,text:`${h.name}${sn}: ${dd<0?`léčení po termínu o ${-dd} d`:dd===0?'zaléčit dnes':`zaléčit do ${dd} d`} (${fmt(lt.nextDue)})`});
+    }else if(st.treatGapDays>0){
+      const since=lt?diffDays(lt.date,T):null;
+      if(since===null||since>st.treatGapDays)out.push({level:'warn',kind:'Léčení',siteId:h.siteId,hiveId:h.id,date:T,text:since===null?`${h.name}${sn}: zatím žádné léčení v záznamech`:`${h.name}${sn}: poslední léčení před ${since} dny – zvažte zaléčení`});
+    }
+    if(st.inspectDays>0&&m>=4&&m<=9){
+      const li=rec.find(r=>r.kind==='prohlidka'),since=li?diffDays(li.date,T):null;
+      if(since===null||since>st.inspectDays)out.push({level:'info',kind:'Prohlídka',siteId:h.siteId,hiveId:h.id,date:T,text:`${h.name}${sn}: ${since===null?'bez záznamu prohlídky':`poslední prohlídka před ${since} dny`}`});
+    }
+  });
+  S.reminders.filter(r=>!r.done).forEach(r=>{
+    const dd=diffDays(T,r.date),site=S.sites.find(s=>s.id===r.siteId);
+    if(dd<=st.dueAhead)out.push({level:dd<0?'danger':'warn',kind:'Připomínka',siteId:r.siteId,hiveId:r.hiveId,remId:r.id,date:r.date,text:`${r.text}${site?` (${site.name})`:''} – ${dd<0?'po termínu':dd===0?'dnes':`za ${dd} d`} (${fmt(r.date)})`});
+  });
+  return out;
+}
+const LV={danger:0,warn:1,info:2};
+async function refreshAlerts(){
+  alertsLoading=true;
+  let a=hiveAlerts();alertsCache=a;updateBadge();
+  if(view.tab==='sites')renderPanel();
+  const ws=await Promise.allSettled(S.sites.map(async s=>weatherAlerts(s,await weather(s))));
+  ws.forEach(r=>{if(r.status==='fulfilled')a.push(...r.value)});
+  a.sort((x,y)=>LV[x.level]-LV[y.level]||x.date.localeCompare(y.date));
+  alertsCache=a;alertsLoading=false;updateBadge();drawMarkers();
+  if(view.tab!=='settings')renderPanel();
+  maybeNotify();
+}
+function updateBadge(){const n=alertsCache.filter(a=>a.level!=='info').length;$('#badge').textContent=n||''}
+function maybeNotify(){
+  if(!S.settings.notify||!('Notification' in window)||Notification.permission!=='granted')return;
+  const imp=alertsCache.filter(a=>a.level!=='info');if(!imp.length)return;
+  const k='vcelin-notified-'+today();try{if(localStorage.getItem(k))return;localStorage.setItem(k,'1')}catch(e){}
+  try{new Notification('Včelín: '+imp.length+' výstrah',{body:imp.slice(0,3).map(a=>a.text).join('\n')})}catch(e){}
+}
+
+/* ---------- modální okna ---------- */
+function modal(title,body,onOk,okLabel='Uložit',okCls='btn'){
+  const m=$('#modal');
+  m.innerHTML=`<form class="dlg" novalidate><h3>${esc(title)}</h3>${body}<div class="row end" style="margin-top:8px"><button type="button" class="btn ghost" data-close>Zrušit</button><button class="${okCls}">${esc(okLabel)}</button></div></form>`;
+  m.hidden=false;const f=$('form',m);
+  f.onsubmit=async e=>{e.preventDefault();const ok=await onOk(f);if(ok!==false)closeModal()};
+  $('[data-close]',m).onclick=closeModal;
+  m.onclick=e=>{if(e.target===m)closeModal()};
+  setTimeout(()=>{const i=$('input:not([type=hidden]),select,textarea',f);i&&i.focus()},30);
+  return f;
+}
+function closeModal(){const m=$('#modal');m.hidden=true;m.innerHTML=''}
+const confirmBox=(text,cb)=>modal('Opravdu?',`<p>${esc(text)}</p>`,()=>{cb()},'Smazat','btn danger');
+const opts=(arr,sel)=>arr.map(v=>`<option${v===sel?' selected':''}>${esc(v)}</option>`).join('');
+const dl=(id,arr)=>`<datalist id="${id}">${arr.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
+
+function resizeImage(file,max=1280){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};img.onerror=rej;img.src=url})}
+
+/* ---------- formuláře ---------- */
+function siteForm(s,pos){
+  const v=s||{name:'',note:'',lat:pos.lat,lng:pos.lng,photo:null};let photo=v.photo;
+  const f=modal(s?'Upravit stanoviště':'Nové stanoviště',`
+    <label>Název<input name="name" required value="${esc(v.name)}" placeholder="např. Zahrada u lesa"></label>
+    <label>Poznámka<textarea name="note" rows="2" placeholder="přístup, majitel pozemku, snůška v okolí…">${esc(v.note)}</textarea></label>
+    <div class="two"><label>Zeměpisná šířka<input name="lat" inputmode="decimal" value="${(+v.lat).toFixed(5)}"></label><label>Zeměpisná délka<input name="lng" inputmode="decimal" value="${(+v.lng).toFixed(5)}"></label></div>
+    <label>Fotka<input type="file" name="photo" accept="image/*"></label>
+    <div id="pv">${photo?`<img class="prev" src="${esc(photo)}" alt=""><button type="button" class="link" id="rmph">Odebrat fotku</button>`:''}</div>`,
+  f=>{
+    const name=f.name.value.trim();if(!name){f.name.focus();toast('Vyplňte název');return false}
+    const lat=num(f.lat.value),lng=num(f.lng.value);if(lat===null||lng===null){toast('Neplatné souřadnice');return false}
+    if(s){Object.assign(s,{name,note:f.note.value.trim(),lat,lng,photo})}
+    else{s={id:uid(),name,note:f.note.value.trim(),lat,lng,photo,created:today()};S.sites.push(s)}
+    save();drawMarkers();openSite(s.id);refreshAlerts();
+  });
+  const bindRm=()=>{const b=$('#rmph',f);if(b)b.onclick=()=>{photo=null;$('#pv',f).innerHTML=''}};bindRm();
+  f.photo.onchange=async()=>{const file=f.photo.files[0];if(!file)return;try{photo=await resizeImage(file);$('#pv',f).innerHTML=`<img class="prev" src="${esc(photo)}" alt=""><button type="button" class="link" id="rmph">Odebrat fotku</button>`;bindRm()}catch(e){toast('Fotku se nepodařilo načíst')}};
+}
+function hiveForm(h,siteId){
+  const n=S.hives.filter(x=>x.siteId===siteId).length+1;
+  const v=h||{name:'Úl '+n,type:'Langstroth',bodies:1,supers:0,queenYear:new Date().getFullYear(),queenOrigin:'',founded:new Date().getFullYear(),strength:3,note:''};
+  modal(h?'Upravit úl':'Nový úl',`
+    <div class="two"><label>Název / číslo<input name="name" value="${esc(v.name)}"></label><label>Typ úlu<select name="type">${opts(HIVE_TYPES,v.type)}</select></label></div>
+    <div class="two"><label>Plodišťové nástavky<input name="bodies" type="number" min="1" max="3" value="${v.bodies}"></label><label>Medníkové nástavky<input name="supers" type="number" min="0" max="6" value="${v.supers}"></label></div>
+    <div class="two"><label>Včelstvo založeno (rok)<input name="founded" type="number" min="1990" max="2100" value="${esc(v.founded||'')}"></label><label>Síla včelstva<select name="strength">${[1,2,3,4,5].map(i=>`<option value="${i}"${+v.strength===i?' selected':''}>${i} – ${['velmi slabé','slabé','střední','silné','velmi silné'][i-1]}</option>`).join('')}</select></label></div>
+    <div class="two"><label>Matka – rok narození<input name="queenYear" type="number" min="2000" max="2100" value="${esc(v.queenYear||'')}"></label><label>Původ / linie matky<input name="queenOrigin" value="${esc(v.queenOrigin)}" placeholder="např. kraňka, Buckfast"></label></div>
+    <label>Poznámka<textarea name="note" rows="2">${esc(v.note)}</textarea></label>`,
+  f=>{
+    const d={name:f.name.value.trim()||('Úl '+n),type:f.type.value,bodies:Math.min(3,Math.max(1,parseInt(f.bodies.value)||1)),supers:Math.min(6,Math.max(0,parseInt(f.supers.value)||0)),founded:parseInt(f.founded.value)||null,strength:+f.strength.value,queenYear:parseInt(f.queenYear.value)||null,queenOrigin:f.queenOrigin.value.trim(),note:f.note.value.trim()};
+    if(h)Object.assign(h,d);else{h={id:uid(),siteId,created:today(),...d};S.hives.push(h)}
+    save();drawMarkers();view.hive=h.id;renderPanel();refreshAlerts();
+  });
+}
+function recordForm(hiveId,kind,r){
+  const v=r||{date:today(),kind};
+  const f=modal(r?'Upravit záznam':KINDS[kind].l,`
+    <div class="two"><label>Datum<input type="date" name="date" value="${v.date}"></label><label>Typ<select name="kind">${Object.entries(KINDS).map(([k,o])=>`<option value="${k}"${k===v.kind?' selected':''}>${o.l}</option>`).join('')}</select></label></div>
+    <div data-k="prohlidka"><div class="two"><label>Síla včelstva (1–5)<input name="strength" type="number" min="1" max="5" value="${esc(v.strength||'')}"></label><label class="chk" style="margin-top:22px"><input type="checkbox" name="queenSeen"${v.queenSeen?' checked':''}> Matka / zavíčkovaný plod viděn</label></div></div>
+    <div data-k="krmeni"><div class="two"><label>Krmivo<input name="feed" list="dlf" value="${esc(v.feed||'')}"></label><label>Množství (kg / l)<input name="amount" inputmode="decimal" value="${esc(v.amount||'')}"></label></div>${dl('dlf',FEEDS)}</div>
+    <div data-k="leceni"><div class="two"><label>Přípravek<input name="product" list="dlm" value="${esc(v.product||'')}"></label><label>Způsob / dávka<input name="method" value="${esc(v.method||'')}" placeholder="fumigace, aerosol, odpar…"></label></div>${dl('dlm',MEDS)}
+      <label>Další ošetření (termín pro výstrahu)<input type="date" name="nextDue" value="${esc(v.nextDue||'')}"></label>
+      <div class="row small" style="margin:-4px 0 10px">Rychle: ${[7,14,21,30].map(d=>`<button type="button" class="btn ghost sm" data-plus="${d}">+${d} dní</button>`).join('')}</div></div>
+    <div data-k="med"><div class="two"><label>Vytočeno (kg)<input name="kg" inputmode="decimal" value="${esc(v.kg||'')}"></label><label>Druh medu<input name="honeyType" list="dlh" value="${esc(v.honeyType||'')}"></label></div>${dl('dlh',HONEY)}</div>
+    <label>Poznámka<textarea name="text" rows="3">${esc(v.text||'')}</textarea></label>`,
+  f=>{
+    const k=f.kind.value,d={date:f.date.value||today(),kind:k,text:f.text.value.trim()};
+    if(k==='prohlidka'){d.strength=parseInt(f.strength.value)||null;d.queenSeen=f.queenSeen.checked}
+    if(k==='krmeni'){d.feed=f.feed.value.trim();d.amount=num(f.amount.value)}
+    if(k==='leceni'){d.product=f.product.value.trim();d.method=f.method.value.trim();d.nextDue=f.nextDue.value||null}
+    if(k==='med'){d.kg=num(f.kg.value);d.honeyType=f.honeyType.value.trim();if(d.kg===null){toast('Zadejte množství medu');return false}}
+    if(r)Object.keys(r).forEach(x=>{if(!['id','hiveId','ts'].includes(x))delete r[x]}),Object.assign(r,d);
+    else S.records.push({id:uid(),hiveId,ts:Date.now(),...d});
+    if(k==='prohlidka'&&d.strength){const h=S.hives.find(x=>x.id===hiveId);if(h)h.strength=d.strength}
+    save();renderPanel();refreshAlerts();
+  });
+  const sync=()=>$$('[data-k]',f).forEach(e=>e.hidden=e.dataset.k!==f.kind.value);sync();f.kind.onchange=sync;
+  $$('[data-plus]',f).forEach(b=>b.onclick=()=>{f.nextDue.value=addDays(f.date.value||today(),+b.dataset.plus)});
+}
+function reminderForm(siteId,hiveId){
+  modal('Nová připomínka',`
+    <label>Co je potřeba udělat<input name="text" placeholder="např. Odebrat podložku a spočítat spad"></label>
+    <div class="two"><label>Datum<input type="date" name="date" value="${addDays(today(),7)}"></label>
+    <label>Stanoviště<select name="site"><option value="">— žádné —</option>${S.sites.map(s=>`<option value="${esc(s.id)}"${s.id===siteId?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label></div>`,
+  f=>{const t=f.text.value.trim();if(!t){toast('Vyplňte text');return false}
+    S.reminders.push({id:uid(),text:t,date:f.date.value||today(),siteId:f.site.value||null,hiveId:hiveId||null,done:false});save();refreshAlerts();renderPanel()});
+}
+
+/* ---------- vykreslení panelu ---------- */
+function openSite(id){view={tab:'sites',site:id,hive:null};const s=S.sites.find(x=>x.id===id);if(s)map.panTo([s.lat,s.lng]);drawMarkers();renderPanel()}
+function renderPanel(){
+  $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===view.tab));
+  const p=$('#panel'),site=S.sites.find(s=>s.id===view.site),hive=S.hives.find(h=>h.id===view.hive);
+  if(view.tab==='alerts')p.innerHTML=alertsHTML();
+  else if(view.tab==='settings')p.innerHTML=settingsHTML();
+  else if(hive)p.innerHTML=hiveHTML(hive);
+  else if(site){p.innerHTML=siteHTML(site);loadWx(site)}
+  else p.innerHTML=overviewHTML();
+}
+function overviewHTML(){
+  const y=String(new Date().getFullYear());
+  if(!S.sites.length)return `<h2>Vítejte ve Včelíně</h2><p>Začněte tlačítkem <b>+ Stanoviště</b> v horní liště a klikněte do mapy na místo, kde máte úly. Ke stanovišti pak přidáte úly, fotku a záznamy.</p><p class="mute small">Data se ukládají v tomto prohlížeči. Zálohu a přenos na jiné zařízení najdete v Nastavení.</p><div class="row" style="margin-top:14px"><button class="btn honey" data-act="demo">Načíst ukázková data</button></div>`;
+  return `<h2>Stanoviště</h2>
+  <div class="stats"><div class="stat"><b>${S.sites.length}</b><span>stanovišť</span></div><div class="stat"><b>${S.hives.length}</b><span>včelstev</span></div><div class="stat"><b>${kg(honeyKg(()=>true,y))}</b><span>medu ${y}</span></div></div>
+  <div class="list">${S.sites.map(s=>{const hs=S.hives.filter(h=>h.siteId===s.id),ids=new Set(hs.map(h=>h.id)),w=alertsCache.filter(a=>a.siteId===s.id&&a.level!=='info').length;
+    return `<button class="item" data-act="site" data-id="${esc(s.id)}">${s.photo?`<img class="thumb" src="${esc(s.photo)}" alt="">`:`<span class="thumb">${hiveSVG({bodies:1,supers:1},34)}</span>`}<span><b>${esc(s.name)}</b><br><span class="small mute">${hs.length} úlů · med ${y}: ${kg(honeyKg(r=>ids.has(r.hiveId),y))}${w?` · <span style="color:var(--danger)">${w} výstrah</span>`:''}</span></span></button>`}).join('')}</div>`;
+}
+function hiveCard(h){
+  const rec=recsOf(h.id),li=rec.find(r=>r.kind==='prohlidka'),y=String(new Date().getFullYear()),al=alertsCache.some(a=>a.hiveId===h.id&&a.level!=='info');
+  return `<button class="hcard${al?' alert':''}" data-act="hive" data-id="${esc(h.id)}">${hiveSVG(h)}<b>${esc(h.name)}</b><small>${h.bodies}+${h.supers} nást. · síla ${h.strength||'–'}/5</small><small>${h.queenYear?`matka ${h.queenYear}`:'matka ?'} · prohl. ${ago(li&&li.date)}</small><small>med ${y}: ${kg(honeyKg(r=>r.hiveId===h.id,y))}</small></button>`;
+}
+function siteHTML(s){
+  const hs=S.hives.filter(h=>h.siteId===s.id);
+  return `<button class="link" data-act="home">← Všechna stanoviště</button>
+  ${s.photo?`<img class="photo" src="${esc(s.photo)}" alt="Fotka stanoviště">`:''}
+  <h2>${esc(s.name)}</h2>${s.note?`<p>${esc(s.note)}</p>`:''}
+  <p class="small mute">${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)}</p>
+  <div class="row"><button class="btn ghost sm" data-act="editSite">Upravit</button><button class="btn ghost sm" data-act="remind">+ Připomínka</button><button class="btn danger sm" data-act="delSite">Smazat</button></div>
+  <h3>Počasí</h3><div id="wx"><p class="mute small">Načítám předpověď…</p></div>
+  <h3>Úly (${hs.length})</h3>
+  <div class="hives">${hs.map(hiveCard).join('')}<button class="hcard add" data-act="addHive">+ Přidat úl</button></div>`;
+}
+async function loadWx(s){
+  try{
+    const d=await weather(s);const box=$('#wx');if(!box||view.site!==s.id||view.hive)return;
+    const D=d.daily,c=d.current;
+    box.innerHTML=`<div class="wxnow"><b>${Math.round(c.temperature_2m)} °C</b><span>${wLabel(c.weather_code)} · vítr ${Math.round(c.wind_speed_10m)} km/h</span></div>
+    <div class="wxdays">${D.time.map((t,i)=>{const fl=dayFlags(D,i),cls=fl.some(x=>x!=='good')?' bad':fl.includes('good')?' good':'';
+      return `<div class="wd${cls}" title="${esc(wLabel(D.weather_code[i]))}"><span>${dayName(t)} ${short(t)}</span><b>${Math.round(D.temperature_2m_max[i])}°</b><span>${Math.round(D.temperature_2m_min[i])}°</span><span>${(D.precipitation_sum[i]??0).toFixed(1)} mm</span><span>${Math.round(D.wind_speed_10m_max[i]??0)} km/h</span></div>`}).join('')}</div>
+    <p class="small mute">Červeně dny s výstrahou, zeleně vhodné dny na prohlídku · Data: Open-Meteo.com</p>`;
+  }catch(e){const box=$('#wx');if(box)box.innerHTML='<p class="mute small">Počasí se nepodařilo načíst (jste online?).</p>'}
+}
+function recDesc(r){
+  const p=[];
+  if(r.kind==='prohlidka'){r.strength&&p.push(`síla ${r.strength}/5`);r.queenSeen&&p.push('matka/plod viděn')}
+  if(r.kind==='krmeni'){r.feed&&p.push(r.feed);r.amount!=null&&p.push(r.amount.toLocaleString('cs-CZ')+' kg/l')}
+  if(r.kind==='leceni'){r.product&&p.push(r.product);r.method&&p.push(r.method);r.nextDue&&p.push('další: '+fmt(r.nextDue))}
+  if(r.kind==='med'){r.kg!=null&&p.push(kg(r.kg));r.honeyType&&p.push(r.honeyType)}
+  r.text&&p.push(r.text);
+  return p.map(esc).join(' · ');
+}
+function hiveHTML(h){
+  const s=siteOf(h),rec=recsOf(h.id),y=String(new Date().getFullYear()),lt=rec.find(r=>r.kind==='leceni'),li=rec.find(r=>r.kind==='prohlidka');
+  const byYear={};rec.filter(r=>r.kind==='med').forEach(r=>{const k=r.date.slice(0,4);byYear[k]=(byYear[k]||0)+(+r.kg||0)});
+  const al=alertsCache.filter(a=>a.hiveId===h.id);
+  return `<button class="link" data-act="site" data-id="${esc(h.siteId)}">← ${esc(s?s.name:'Stanoviště')}</button>
+  <h2>${esc(h.name)}</h2><p class="small mute">${esc(h.type)}${h.founded?` · včelstvo od ${h.founded} (${years(h.founded)})`:''}</p>
+  ${al.map(a=>`<div class="al ${a.level}" style="margin:6px 0"><p>${esc(a.text)}</p></div>`).join('')}
+  <div class="bigh">${hiveSVG(h,118)}<div class="ctl">
+    <div class="stepper"><span>Medník<br><b>${h.supers}</b> nást.</span><button data-act="box" data-id="supers:-1" aria-label="Ubrat medník">−</button><button data-act="box" data-id="supers:1" aria-label="Přidat medník">+</button></div>
+    <div class="stepper"><span>Plodiště<br><b>${h.bodies}</b> nást.</span><button data-act="box" data-id="bodies:-1" aria-label="Ubrat plodiště">−</button><button data-act="box" data-id="bodies:1" aria-label="Přidat plodiště">+</button></div>
+  </div></div>
+  <dl class="facts">
+    <dt>Matka</dt><dd>${h.queenYear?`<span class="qdot" style="background:${QCOL[h.queenYear%5]}"></span>${h.queenYear} (${years(h.queenYear)}, značka ${QNAME[h.queenYear%5]})`:'neuvedeno'}${h.queenOrigin?` · ${esc(h.queenOrigin)}`:''}</dd>
+    <dt>Síla</dt><dd>${h.strength||'–'} / 5</dd>
+    <dt>Prohlídka</dt><dd>${li?`${fmt(li.date)} (${ago(li.date)})`:'zatím ne'}</dd>
+    <dt>Léčení</dt><dd>${lt?`${fmt(lt.date)}${lt.product?' – '+esc(lt.product):''}${lt.nextDue?` · další ${fmt(lt.nextDue)}`:''}`:'zatím ne'}</dd>
+    <dt>Med</dt><dd>${Object.keys(byYear).length?Object.entries(byYear).sort().reverse().map(([k,v])=>`${k}: <b>${kg(v)}</b>`).join(' · '):'zatím žádné medobraní'}</dd>
+    ${h.note?`<dt>Poznámka</dt><dd>${esc(h.note)}</dd>`:''}
+  </dl>
+  <div class="row" style="margin:6px 0 4px"><button class="btn ghost sm" data-act="editHive">Upravit úl</button><button class="btn ghost sm" data-act="remindHive">+ Připomínka</button><button class="btn danger sm" data-act="delHive">Smazat</button></div>
+  <h3>Nový záznam</h3>
+  <div class="acts">${['prohlidka','krmeni','leceni','med','jine'].map(k=>`<button class="btn ${k==='med'?'honey':k==='leceni'?'':'ghost'}" data-act="rec" data-id="${k}">${KINDS[k].l}</button>`).join('')}</div>
+  <h3>Deník (${rec.length})</h3>
+  ${rec.length?`<ul class="tl">${rec.map(r=>`<li><span class="small">${fmt(r.date)}</span><span><span class="chip" style="background:${KINDS[r.kind]?.c||'#777'}">${KINDS[r.kind]?.l||esc(r.kind)}</span>${recDesc(r)}</span><span class="row" style="gap:0">${r.kind!=='zmena'?`<button class="x" data-act="editRec" data-id="${esc(r.id)}" aria-label="Upravit">✎</button>`:''}<button class="x" data-act="delRec" data-id="${esc(r.id)}" aria-label="Smazat">×</button></span></li>`).join('')}</ul>`:'<p class="mute">Zatím žádné záznamy. Začněte prohlídkou.</p>'}`;
+}
+function alertsHTML(){
+  const rem=S.reminders.filter(r=>!r.done).sort((a,b)=>a.date.localeCompare(b.date));
+  return `<div class="row" style="justify-content:space-between"><h2>Výstrahy</h2><button class="btn honey sm" data-act="remind0">+ Připomínka</button></div>
+  ${alertsLoading?'<p class="small mute">Načítám předpověď pro stanoviště…</p>':''}
+  ${alertsCache.length?`<div class="alerts">${alertsCache.map(a=>`<div class="al ${a.level}"><p><span class="chip" style="background:${a.level==='danger'?'var(--danger)':a.level==='warn'?'var(--warn)':'var(--info)'}">${esc(a.kind)}</span>${esc(a.text)}</p><span class="row" style="gap:4px">${a.remId?`<button class="btn ghost sm" data-act="done" data-id="${esc(a.remId)}">Hotovo</button>`:''}${a.hiveId?`<button class="btn ghost sm" data-act="hive" data-id="${esc(a.hiveId)}">Úl</button>`:a.siteId?`<button class="btn ghost sm" data-act="site" data-id="${esc(a.siteId)}">Místo</button>`:''}</span></div>`).join('')}</div>`:`<p class="mute">Žádné výstrahy. ${S.sites.length?'':'Přidejte stanoviště, aby se načetlo počasí.'}</p>`}
+  <h3>Naplánované připomínky (${rem.length})</h3>
+  ${rem.length?`<ul class="tl">${rem.map(r=>`<li><span class="small">${fmt(r.date)}</span><span>${esc(r.text)}</span><span class="row" style="gap:0"><button class="x" data-act="done" data-id="${esc(r.id)}" aria-label="Hotovo">✓</button><button class="x" data-act="delRem" data-id="${esc(r.id)}" aria-label="Smazat">×</button></span></li>`).join('')}</ul>`:'<p class="mute small">Žádné.</p>'}
+  <p class="small mute" style="margin-top:14px">Pravidla výstrah upravíte v Nastavení. Výstraha k léčení vzniká z termínu „Další ošetření“ u záznamu léčení.</p>`;
+}
+function settingsHTML(){
+  const st=S.settings,R=st.rules,np=('Notification' in window)?Notification.permission:'nepodporováno';
+  return `<h2>Nastavení</h2>
+  <form class="set" id="setForm">
+  <h3>Výstrahy podle počasí</h3>
+  ${Object.entries(RULES).map(([k,o])=>`<div class="rule"><input type="checkbox" name="${k}_on"${R[k].on?' checked':''} aria-label="Zapnout"><span>${o.l} <span class="mute">(${o.u})</span></span><input name="${k}_v" inputmode="decimal" value="${R[k].v}"></div>`).join('')}
+  <h3>Výstrahy k včelstvům</h3>
+  <div class="rule"><span></span><span>Upozornit na termín léčení / připomínky dní předem</span><input name="dueAhead" type="number" min="0" value="${st.dueAhead}"></div>
+  <div class="rule"><span></span><span>Bez léčení déle než (dní, 0 = vypnuto)</span><input name="treatGapDays" type="number" min="0" value="${st.treatGapDays}"></div>
+  <div class="rule"><span></span><span>Bez prohlídky déle než (dní, duben–září, 0 = vypnuto)</span><input name="inspectDays" type="number" min="0" value="${st.inspectDays}"></div>
+  <label class="chk" style="margin-top:12px"><input type="checkbox" name="notify"${st.notify?' checked':''}> Systémové oznámení jednou denně při otevření aplikace <span class="mute small">(stav: ${esc(np)})</span></label>
+  <div class="row"><button class="btn">Uložit nastavení</button></div>
+  </form>
+  <h3>Záloha a přenos dat</h3>
+  <p class="small mute">Data jsou uložena v tomto prohlížeči. Pro přenos na jiné zařízení exportujte zálohu a na druhém ji načtěte.</p>
+  <div class="row"><button class="btn ghost" data-act="export">Stáhnout zálohu (JSON)</button><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0">Načíst zálohu<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" data-act="demo">Přidat ukázková data</button><button class="btn danger" data-act="wipe">Smazat všechna data</button></div>`;
+}
+
+/* ---------- akce ---------- */
+const curHive=()=>S.hives.find(h=>h.id===view.hive),curSite=()=>S.sites.find(s=>s.id===view.site);
+const act={
+  home:()=>{view={tab:'sites',site:null,hive:null};drawMarkers();renderPanel()},
+  site:id=>openSite(id),
+  hive:id=>{const h=S.hives.find(x=>x.id===id);if(!h)return;view={tab:'sites',site:h.siteId,hive:id};const s=siteOf(h);if(s)map.panTo([s.lat,s.lng]);drawMarkers();renderPanel();$('#panel').scrollTop=0},
+  editSite:()=>siteForm(curSite()),
+  delSite:()=>{const s=curSite();confirmBox(`Smazat stanoviště „${s.name}“ včetně všech úlů a záznamů?`,()=>{const ids=new Set(S.hives.filter(h=>h.siteId===s.id).map(h=>h.id));S.records=S.records.filter(r=>!ids.has(r.hiveId));S.hives=S.hives.filter(h=>h.siteId!==s.id);S.reminders=S.reminders.filter(r=>r.siteId!==s.id);S.sites=S.sites.filter(x=>x.id!==s.id);save();act.home();refreshAlerts()})},
+  addHive:()=>hiveForm(null,view.site),
+  editHive:()=>hiveForm(curHive(),view.site),
+  delHive:()=>{const h=curHive();confirmBox(`Smazat úl „${h.name}“ a jeho deník?`,()=>{S.records=S.records.filter(r=>r.hiveId!==h.id);S.hives=S.hives.filter(x=>x.id!==h.id);save();openSite(h.siteId);refreshAlerts()})},
+  box:arg=>{const h=curHive(),[f,d]=arg.split(':'),old=h[f],lim=f==='bodies'?[1,3]:[0,6];h[f]=Math.max(lim[0],Math.min(lim[1],old+ +d));if(h[f]===old)return;
+    S.records.push({id:uid(),hiveId:h.id,ts:Date.now(),date:today(),kind:'zmena',text:`${f==='bodies'?'Plodiště':'Medník'}: ${old} → ${h[f]} nástavků`});save();drawMarkers();renderPanel()},
+  rec:k=>recordForm(view.hive,k),
+  editRec:id=>{const r=S.records.find(x=>x.id===id);if(r)recordForm(r.hiveId,r.kind,r)},
+  delRec:id=>confirmBox('Smazat tento záznam?',()=>{S.records=S.records.filter(r=>r.id!==id);save();renderPanel();refreshAlerts()}),
+  remind:()=>reminderForm(view.site),
+  remindHive:()=>reminderForm(view.site,view.hive),
+  remind0:()=>reminderForm(null),
+  done:id=>{const r=S.reminders.find(x=>x.id===id);if(r){r.done=true;save();refreshAlerts();renderPanel();toast('Splněno')}},
+  delRem:id=>{S.reminders=S.reminders.filter(r=>r.id!==id);save();refreshAlerts();renderPanel()},
+  export:()=>{const b=new Blob([JSON.stringify({app:'vcelin',version:1,exported:new Date().toISOString(),...S},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`vcelin-zaloha-${today()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)},
+  demo:()=>{loadDemo();toast('Ukázková data přidána')},
+  wipe:()=>confirmBox('Smazat všechna stanoviště, úly, záznamy a připomínky? Nelze vrátit.',()=>{S={sites:[],hives:[],records:[],reminders:[],settings:S.settings};save();act.home();refreshAlerts()})
+};
+const panel=$('#panel');
+panel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;e.preventDefault();act[b.dataset.act]?.(b.dataset.id,b)});
+panel.addEventListener('submit',async e=>{
+  if(e.target.id!=='setForm')return;e.preventDefault();const f=e.target,st=S.settings;
+  for(const k in RULES){st.rules[k].on=f[k+'_on'].checked;const v=num(f[k+'_v'].value);if(v!==null)st.rules[k].v=v}
+  for(const k of ['dueAhead','treatGapDays','inspectDays']){const v=parseInt(f[k].value);if(v>=0)st[k]=v}
+  st.notify=f.notify.checked;
+  if(st.notify&&('Notification' in window)&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(_){}}
+  save();toast('Nastavení uloženo');renderPanel();refreshAlerts();
+});
+panel.addEventListener('change',async e=>{
+  if(e.target.id!=='imp')return;const file=e.target.files[0];if(!file)return;
+  try{const d=JSON.parse(await file.text());if(!Array.isArray(d.sites)||!Array.isArray(d.hives))throw 0;
+    confirmBox('Načtení zálohy nahradí všechna současná data. Pokračovat?',()=>{S={sites:d.sites,hives:d.hives,records:d.records||[],reminders:d.reminders||[],settings:mergeSettings(d.settings)};save();drawMarkers();fit();act.home();refreshAlerts();toast('Záloha načtena')});
+    $('#modal button:not([data-close])').textContent='Načíst';
+  }catch(_){toast('Soubor není platná záloha Včelína')}
+});
+$$('.tabs button').forEach(b=>b.onclick=()=>{view.tab=b.dataset.tab;if(b.dataset.tab==='sites'&&!view.site)view.hive=null;renderPanel();if(b.dataset.tab==='alerts')refreshAlerts()});
+
+function mergeSettings(s){const o=structuredClone(DEF);if(!s)return o;for(const k of ['inspectDays','treatGapDays','dueAhead','notify'])if(k in s)o[k]=s[k];if(s.rules)for(const k in o.rules)if(s.rules[k])o.rules[k]={...o.rules[k],...s.rules[k]};return o}
+function fit(){if(S.sites.length)map.fitBounds(L.latLngBounds(S.sites.map(s=>[s.lat,s.lng])).pad(.4),{maxZoom:14})}
+
+function loadDemo(){
+  const T=today(),y=new Date().getFullYear(),a={id:uid(),name:'Zahrada u lesa',note:'Ukázkové stanoviště – okraj lesa, lípy a akáty v okolí.',lat:49.2620,lng:16.5480,photo:null,created:T},b={id:uid(),name:'Sad u potoka',note:'Ukázkové stanoviště – ovocný sad.',lat:49.2330,lng:16.6050,photo:null,created:T};
+  S.sites.push(a,b);
+  const mk=(site,name,bo,su,q,st,f)=>{const h={id:uid(),siteId:site.id,name,type:'Langstroth',bodies:bo,supers:su,queenYear:q,queenOrigin:'kraňka',founded:f,strength:st,note:'',created:T};S.hives.push(h);return h};
+  const h1=mk(a,'Úl 1',2,2,y-1,4,y-3),h2=mk(a,'Úl 2',2,1,y,3,y-1),h3=mk(a,'Úl 3',1,0,y-2,2,y-2),h4=mk(b,'Úl 1',2,3,y-1,5,y-4);
+  const R=(h,d,kind,x)=>S.records.push({id:uid(),hiveId:h.id,ts:Date.now(),date:addDays(T,-d),kind,...x});
+  R(h1,120,'med',{kg:18,honeyType:'Květový'});R(h1,60,'med',{kg:12.5,honeyType:'Lipový'});R(h1,40,'leceni',{product:'Gabon PF 90',method:'pásky',nextDue:addDays(T,2)});R(h1,10,'prohlidka',{strength:4,queenSeen:true,text:'Zásoby dostatečné.'});
+  R(h2,55,'krmeni',{feed:'Cukerný roztok 3:2',amount:8});R(h2,30,'leceni',{product:'Varidol 125 mg/ml',method:'aerosol',nextDue:addDays(T,-1)});
+  R(h3,20,'prohlidka',{strength:2,text:'Slabší včelstvo, zúžit česno.'});
+  R(h4,90,'med',{kg:24,honeyType:'Akátový'});R(h4,35,'leceni',{product:'Formidol 40 ml',method:'odpar',nextDue:addDays(T,25)});
+  S.reminders.push({id:uid(),text:'Zkontrolovat podložky – spad roztočů',date:addDays(T,1),siteId:a.id,hiveId:null,done:false});
+  save();drawMarkers();fit();act.home();refreshAlerts();
+}
+
+/* ---------- start ---------- */
+(async()=>{
+  const d=await store.get();
+  if(d&&Array.isArray(d.sites)){S={sites:d.sites,hives:d.hives||[],records:d.records||[],reminders:d.reminders||[],settings:mergeSettings(d.settings)}}
+  drawMarkers();fit();renderPanel();refreshAlerts();
+  setInterval(refreshAlerts,30*60*1000);
+})();
+}
+</script>
+</body>
+</html>
